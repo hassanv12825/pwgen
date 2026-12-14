@@ -236,6 +236,11 @@
         <input type="checkbox" id="ambiguous">
         <span class="track"></span>
       </label>
+      <label class="switch">
+        <span>Avoid repeated characters <small>no aa, no a…a</small></span>
+        <input type="checkbox" id="norepeat">
+        <span class="track"></span>
+      </label>
     </div>
 
     <p class="error" id="error"></p>
@@ -291,9 +296,10 @@
     $("numMini").classList.toggle("off", !numOn);
     $("symMini").classList.toggle("off", !symOn);
     $("numMinus").disabled = !numOn || minNumbers <= 1;
-    $("numPlus").disabled = !numOn || !room;
+    const noRepeat = $("norepeat").checked;
+    $("numPlus").disabled = !numOn || !room || (noRepeat && minNumbers >= charSet("numbers").length);
     $("symMinus").disabled = !symOn || minSymbols <= 1;
-    $("symPlus").disabled = !symOn || !room;
+    $("symPlus").disabled = !symOn || !room || (noRepeat && minSymbols >= charSet("symbols").length);
   }
 
   function showError(msg) {
@@ -315,7 +321,15 @@
 
     const chars = [];
     let bits = 0;
-    const add = set => { chars.push(pick(set)); bits += Math.log2(set.length); };
+    let ok = true;
+    const noRepeat = $("norepeat").checked;
+    const add = set => {
+      // With "avoid repeated characters" on, skip anything already used
+      if (noRepeat) set = [...set].filter(c => !chars.includes(c)).join("");
+      if (!set.length) { ok = false; return; }
+      chars.push(pick(set));
+      bits += Math.log2(set.length);
+    };
 
     if ($("upper").checked) add(charSet("upper"));
     if ($("lower").checked) add(charSet("lower"));
@@ -324,7 +338,8 @@
 
     // Fill the rest with letters/numbers (no extra symbols)
     const pool = fillTypes.map(charSet).join("");
-    while (chars.length < length) add(pool);
+    while (ok && chars.length < length) add(pool);
+    if (!ok) return showError("Not enough different characters for this length. Shorten the password, select more types, or turn off \"Avoid repeated characters\".");
 
     // Shuffle (Fisher–Yates)
     for (let i = chars.length - 1; i > 0; i--) {
@@ -359,7 +374,7 @@
   slider.addEventListener("input", () => setLength(slider.value));
   $("minus").addEventListener("click", () => setLength(Number(slider.value) - 1));
   $("plus").addEventListener("click", () => setLength(Number(slider.value) + 1));
-  ["upper", "lower", "numbers", "symbols", "ambiguous"].forEach(id => $(id).addEventListener("change", generate));
+  ["upper", "lower", "numbers", "symbols", "ambiguous", "norepeat"].forEach(id => $(id).addEventListener("change", generate));
   $("numMinus").addEventListener("click", () => { minNumbers--; generate(); });
   $("numPlus").addEventListener("click", () => { minNumbers++; generate(); });
   $("symMinus").addEventListener("click", () => { minSymbols--; generate(); });
